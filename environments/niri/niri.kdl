@@ -82,6 +82,12 @@ binds {
 	Mod+C repeat=false { spawn "wtype" "-k" "XF86Copy" "-s" "200ms"; }
 	Mod+V repeat=false { spawn "wtype" "-k" "XF86Paste"; }
 	Mod+Shift+V repeat=false { spawn "noctalia" "msg" "panel-toggle" "clipboard"; }
+	// left hand on both qwerty and the abyss, where T is a home-row mod that never holds as T
+	Mod+Tab {
+		press { spawn "hex" "dictation" "start"; }
+		release { spawn "hex" "dictation" "stop"; }
+	}
+	Mod+Shift+T repeat=false { spawn "hex" "paste-last"; }
 
 	Mod+Space repeat=false { toggle-overview; }
 	Mod+Q repeat=false { close-window; }

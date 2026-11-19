@@ -2,6 +2,7 @@
   pkgs,
   lib,
   noctalia,
+  config,
   ...
 }: let
   screenshot = pkgs.writeShellApplication {
@@ -43,6 +44,7 @@ in {
     libnotify
     socat
     notif-history
+    anomaly-hex
   ];
 
   services.darkman = let
@@ -79,6 +81,43 @@ in {
       button-layout = "";
     };
   };
+
+  # same unit as upstream's home-manager module (github:anomalyco/hex nix/hm-module.nix)
+  systemd.user.services.hex = {
+    Unit = {
+      Description = "Hex local voice dictation";
+      After = ["graphical-session.target"];
+      PartOf = ["graphical-session.target"];
+    };
+    Service = let
+      dataDir = "${config.xdg.dataHome}/hex";
+    in {
+      Type = "notify";
+      NotifyAccess = "main";
+      ExecStart = "${lib.getExe pkgs.anomaly-hex} service";
+      # hex only treats itself as a supervised service when its data dir is set explicitly
+      Environment = ["HEX_APPLICATION_SUPPORT_DIR=${dataDir}"];
+      EnvironmentFile = "-${dataDir}/session.env";
+      TimeoutStartSec = 35;
+      Restart = "on-failure";
+      RestartSec = 5;
+      UMask = "0077";
+    };
+    Install.WantedBy = ["graphical-session.target"];
+  };
+  # hex always asks the GlobalShortcuts portal for its keys. park them on keys no keyboard
+  # has since push-to-talk is bound in niri.kdl. like upstream's module, after reloadSystemd
+  # so a running hex adopts them instead of writing its old ones back
+  home.activation.hexSettings = lib.hm.dag.entryAfter ["reloadSystemd"] ''
+    run env HEX_APPLICATION_SUPPORT_DIR=${config.xdg.dataHome}/hex \
+      ${lib.getExe pkgs.anomaly-hex} settings apply ${pkgs.writeText "hex-settings.json" (builtins.toJSON {
+      dictation_hotkey = "f13";
+      paste_last_hotkey = "f14";
+      "capture.hotkey" = "f15";
+      # only open the mic while dictating, so the privacy indicator stays off when idle
+      release_microphone_while_idle = true;
+    })} || warnEcho "hex didn't apply its settings"
+  '';
 
   xdg.dataFile."noctalia/plugins/notif-inline".source = ./noctalia/notif-inline;
 

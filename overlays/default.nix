@@ -179,6 +179,24 @@ in {
       };
     };
 
+  # Press/release binds (push-to-talk for hex) are only on main: https://github.com/niri-wm/niri/pull/3621
+  niri = super.niri.overrideAttrs (old: rec {
+    version = "26.04-unstable-2026-12-12";
+    src = super.fetchFromGitHub {
+      owner = "niri-wm";
+      repo = "niri";
+      rev = "87b894424e1e190517690de099542679a0eddb97";
+      hash = "sha256-HBdZ+IRbdb74XDYTrJYAf0iVL8wj6y48eXt6D/otzes=";
+    };
+    cargoDeps = super.rustPlatform.fetchCargoVendor {
+      inherit src;
+      name = "niri-${version}";
+      hash = "sha256-al1roOd4uqpldF7vlPK9BO2KUZ7xvMpq1VMsr88cM0k=";
+    };
+    # versionCheckHook expects the version string to be in `niri --version`
+    doInstallCheck = false;
+  });
+
   claude-mux = super.buildGoModule {
     pname = "claude-mux";
     version = "0.1.0";

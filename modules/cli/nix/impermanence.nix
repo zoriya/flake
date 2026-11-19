@@ -139,6 +139,13 @@ in {
         ".config/browse"
         ".local/share/browse"
         ".local/state/browse"
+        # the GlobalShortcuts portal keeps the keys apps were granted in dconf
+        ".config/dconf"
+        # hex: settings, history and downloaded speech models
+        {
+          directory = ".local/share/hex";
+          mode = "0700";
+        }
         # Gnome accounts
         ".config/goa-1.0"
         ".cache/gnome-control-center-goa-helper"
