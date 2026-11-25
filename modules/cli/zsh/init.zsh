@@ -167,11 +167,13 @@ kubectl-top-ephemeral() {
 
 
 proxy() {
-	if [[ $# -ne 2 ]]; then
-		echo "usage: proxy <dns> <port>" >&2
+	if [[ $# -lt 2 || $# -gt 3 ]]; then
+		echo "usage: proxy <dns> <port> [remote-port]" >&2
+		echo "  remote-port defaults to 80 (http on <dns>.tun.sdg.moe)" >&2
+		echo "  any other remote-port is a tcp alias: ssh -J tun.sdg.moe -p <remote-port> <dns>" >&2
 		return 1
 	fi
-	ssh -R "$1:80:localhost:$2" tun.sdg.moe
+	ssh -R "$1:${3:-80}:localhost:$2" tun.sdg.moe
 }
 
 alias copyfile="osc copy"
