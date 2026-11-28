@@ -97,6 +97,9 @@
       kpf = "k port-forward";
       kdel = "k delete";
       kdelf = "k delete -f";
+
+      # adb hardcodes `$HOME/.android` (keys & wireless pairings)
+      adb = "HOME=${config.xdg.dataHome}/android adb";
       kcleanup = "kdel pod --field-selector status.phase==Failed -A; kdel pod --field-selector status.phase==Succeeded -A";
 
       # Misc

@@ -149,6 +149,8 @@ in {
         ".cache/Google"
         ".config/android"
         ".config/.android"
+        # adb keys & wireless pairings (`HOME` overridden in the adb alias)
+        ".local/share/android"
       ];
       files = [
         ".config/zsh/custom.zsh"
