@@ -7,6 +7,35 @@ local function fileset(kind, path)
 	return kind .. ':"' .. path:gsub('[\\"]', "\\%0") .. '"'
 end
 
+-- jj runs without a terminal from here, so point its editor (used to combine
+-- descriptions on squash) back at this nvim: open the file in a split and keep
+-- jj waiting until that buffer is closed. Needs `NVIM` in jj's env.
+M.editor = "ui.editor=" .. vim.json.encode({
+	"sh",
+	"-c",
+	[[fifo=$(mktemp -u) && mkfifo "$fifo" && nvim --server "$NVIM" --remote-expr "v:lua.require'jj-diff'.edit('$1', '$fifo')" >/dev/null && read _ < "$fifo"; rm -f "$fifo"]],
+	"sh",
+})
+
+function M.edit(file, fifo)
+	vim.schedule(function()
+		vim.cmd.split(vim.fn.fnameescape(file))
+		vim.bo.bufhidden = "wipe"
+		vim.api.nvim_create_autocmd("BufWipeout", {
+			buffer = 0,
+			once = true,
+			callback = function()
+				local f = io.open(fifo, "w")
+				if f ~= nil then
+					f:write("\n")
+					f:close()
+				end
+			end,
+		})
+	end)
+	return ""
+end
+
 local function resolve(buf_id)
 	local name = vim.api.nvim_buf_get_name(buf_id)
 	if name == "" then
@@ -230,7 +259,8 @@ local function apply_hunks(buf_id, hunks)
 		target.from,
 		"--into",
 		target.rev,
-		"--use-destination-message",
+		"--config",
+		M.editor,
 		"--tool",
 		"minidiff",
 		"--config",
@@ -243,7 +273,7 @@ local function apply_hunks(buf_id, hunks)
 		),
 		"--",
 		fileset("root-file", target.rel),
-	}, { cwd = target.cwd, text = true }, vim.schedule_wrap(function(obj)
+	}, { cwd = target.cwd, env = { NVIM = vim.v.servername }, text = true }, vim.schedule_wrap(function(obj)
 		vim.fn.delete(tmp)
 		if obj.code ~= 0 then
 			vim.notify(obj.stderr, vim.log.levels.ERROR)

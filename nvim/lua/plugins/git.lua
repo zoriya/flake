@@ -55,7 +55,18 @@ return {
 
 			vim.keymap.set("n", "<leader>hs", "ghih", { remap = true, desc = "Squash Hunk" })
 			vim.keymap.set("x", "<leader>hs", "gh", { remap = true, desc = "Squash Hunk" })
-			vim.keymap.set("n", "<leader>hS", function() diff.do_hunks(0, "apply") end, { desc = "Squash Buffer" })
+			vim.keymap.set("n", "<leader>hS", function()
+				local path = vim.api.nvim_buf_get_name(0)
+				vim.system(
+					{ "jj", "squash", "--config", require("jj-diff").editor, "--", 'file:"' .. path:gsub('[\\"]', "\\%0") .. '"' },
+					{ cwd = vim.fs.dirname(path), env = { NVIM = vim.v.servername }, text = true },
+					vim.schedule_wrap(function(obj)
+						if obj.code ~= 0 then
+							vim.notify(obj.stderr, vim.log.levels.ERROR)
+						end
+					end)
+				)
+			end, { desc = "Squash Buffer" })
 
 			vim.keymap.set("n", "<leader>hp", function() diff.toggle_overlay(0) end, { desc = "Preview Hunk (overlay)" })
 			vim.keymap.set("n", "<leader>gR", function() diff.do_hunks(0, "reset") end, { desc = "Reset Buffer" })
