@@ -163,6 +163,16 @@ sessions never pollute your history or the picker. If a warm Claude exits on its
 own it is left as a dead pane (so it can never detach your client) and reaped on
 the next fill.
 
+### Reconnecting to nvim
+
+Claude only looks for an IDE (nvim's claudecode server) during the 30s after it
+starts, so sessions that outlive an nvim, or started before it, never connect to
+the new one. nvim passes its server port as `CLAUDE_MUX_IDE_PORT` when it opens
+claude-mux; on attach, every idle session of the project that is not already
+connected to that port gets `/ide` typed in and Neovim picked in the dialog.
+Sessions that are busy or have a half-typed prompt are left alone, and idle
+warm-pool sessions are rebooted instead (a fresh Claude finds nvim on its own).
+
 ### One jj workspace per agent
 
 In a project converted with `jj workspace-init` — the repo root keeps an empty

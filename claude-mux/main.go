@@ -20,6 +20,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -127,6 +128,11 @@ func cmdAttach() error {
 	// from the picker. The client's tty is the terminal claude-mux is attached to,
 	// i.e. our own stdin — the same tty tmux reports as #{client_tty}.
 	srv.SetClientHome(ttyName(), dir)
+	// Set by nvim to the port of its claudecode server: the sessions that were
+	// already running when this editor started have to be told it exists.
+	if port, err := strconv.Atoi(os.Getenv("CLAUDE_MUX_IDE_PORT")); err == nil {
+		go srv.ConnectIDE(dir, port)
+	}
 	return srv.Attach(slug)
 }
 

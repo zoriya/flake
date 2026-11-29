@@ -93,7 +93,10 @@ return {
 				"<leader>l",
 				function()
 					if get_mode() == "claude" then
-						require("snacks.terminal").toggle("claude-mux", termops)
+						-- claude-mux runs `/ide` in the sessions that started before us, see ConnectIDE.
+						require("snacks.terminal").toggle("claude-mux", vim.tbl_extend("force", termops, {
+							env = { CLAUDE_MUX_IDE_PORT = tostring(require("claudecode.server.init").state.port) },
+						}))
 					else
 						-- Connect opencode to this nvim, see the patch in modules/cli/ai/opencode.nix.
 						local server = require("claudecode.server.init").state
