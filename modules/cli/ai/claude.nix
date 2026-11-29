@@ -13,6 +13,11 @@
     # Claude needs to update it at runtime (e.g. model effort via the slash command).
 
     skills.new-session = builtins.readFile ./new-session.md;
+
+    mcpServers.browse = {
+      command = lib.getExe pkgs.browse;
+      args = ["mcp"];
+    };
   };
 
   home.activation.claudeWritableSettings = lib.hm.dag.entryAfter ["writeBoundary"] ''
