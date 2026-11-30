@@ -27,6 +27,10 @@
       wf-recorder -g "$(slurp -b 00000000 -s 61616140)" -f "$HOME/rec-$(date +%Y-%m-%d_%H:%M:%S).mp4"
     '';
   };
+  notif-history = pkgs.writers.writePython3Bin "noctalia-notif-history" {
+    libraries = with pkgs.python3Packages; [pynacl secretstorage];
+    flakeIgnore = ["E501"];
+  } ./noctalia/notif-inline/history.py;
 in {
   imports = [
     ./fcitx5.nix
@@ -38,6 +42,7 @@ in {
     record
     libnotify
     socat
+    notif-history
   ];
 
   services.darkman = let

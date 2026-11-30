@@ -1,6 +1,6 @@
 id = "zoriya/notif-inline"
 name = "Inline notifications"
-version = "1.1.0"
+version = "1.2.0"
 plugin_api = 14
 author = "zoriya"
 license = "MIT"
@@ -21,3 +21,7 @@ middle = "notification-clear-active"
 [[service]]
 id = "dnd"
 entry = "dnd.luau"
+
+[[service]]
+id = "feed"
+entry = "feed.luau"

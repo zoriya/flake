@@ -1,65 +1,42 @@
 -- Toasts are filtered out in config.toml, so the live notification has nowhere to go:
--- this widget is the bell and the notification itself. It polls the history store
--- noctalia persists on every change and shows the newest entry still flagged active --
--- exactly the window a toast would have been on screen for -- fading it in and back out.
+-- this widget is the bell and the notification itself. The feed service publishes the
+-- newest history entry still flagged active -- exactly the window a toast would have
+-- been on screen for -- and this fades it in and back out.
 
-local POLL_MS = 100 -- history re-read cadence, and the idle tick: this is the appear latency
 local FRAME_MS = 16 -- tick while a fade runs
+local IDLE_MS = 500 -- idle tick, only the click latch needs it: state changes call update() directly
 local ANIM_MS = 180
 local MAX_WIDTH = 420 -- label budget in logical px, noctalia ellipsizes past it
 local LATCH_MS = 3000 -- keep the bell put after a click marks everything read
 
-local stateHome = noctalia.getenv("NOCTALIA_STATE_HOME")
-if stateHome == nil or stateHome == "" then
-	stateHome = noctalia.getenv("XDG_STATE_HOME")
-end
-if stateHome == nil or stateHome == "" then
-	stateHome = (noctalia.getenv("HOME") or "") .. "/.local/state"
-end
-local historyPath = stateHome .. "/noctalia/notification_history.json"
 local hasNiri = noctalia.commandExists("niri")
 
-local shown = nil -- history entry on screen
+local shown = nil -- notification on screen
 local phase = "idle" -- idle | in | hold | out
 local phaseStart = 0
-local unread = false
-local lastPoll = 0
 local latchUntil = 0
 local interval = 0
 
 function update()
 	local now = noctalia.nowMs()
 
-	if now - lastPoll >= POLL_MS then
-		lastPoll = now
-		local raw = noctalia.readFile(historyPath)
-		local history = nil
-		if raw ~= nil then
-			history = noctalia.json.decode(raw)
-		end
-		local newest = nil
-		unread = false
-		if history ~= nil and type(history.entries) == "table" then
-			for _, entry in ipairs(history.entries) do
-				if entry.seen ~= true then
-					unread = true
-				end
-				if entry.active == true and (newest == nil or (entry.event_serial or 0) > (newest.event_serial or 0)) then
-					newest = entry
-				end
-			end
-		end
+	-- published by the feed and dnd services, shared across every bar instance
+	local dnd = noctalia.state.get("dnd") == true
+	local unread = noctalia.state.get("unread") == true
+	local live = noctalia.state.get("live")
+	if type(live) ~= "table" or dnd then
+		live = nil
+	end
 
-		if newest ~= nil then
-			if shown == nil or (shown.event_serial or 0) ~= (newest.event_serial or 0) or phase == "out" then
-				phase = "in"
-				phaseStart = now
-			end
-			shown = newest
-		elseif shown ~= nil and phase ~= "out" then
-			phase = "out"
+	if live ~= nil then
+		if shown == nil or shown.serial ~= live.serial or phase == "out" then
+			phase = "in"
 			phaseStart = now
 		end
+		shown = live
+	elseif shown ~= nil and phase ~= "out" then
+		phase = "out"
+		phaseStart = now
 	end
 
 	local reveal = 0
@@ -82,14 +59,11 @@ function update()
 		reveal = 1
 	end
 
-	local wanted = (phase == "in" or phase == "out") and FRAME_MS or POLL_MS
+	local wanted = (phase == "in" or phase == "out") and FRAME_MS or IDLE_MS
 	if interval ~= wanted then
 		interval = wanted
 		noctalia.setUpdateInterval(wanted)
 	end
-
-	-- published by the dnd service entry, shared across every bar instance
-	local dnd = noctalia.state.get("dnd") == true
 
 	if shown == nil and not unread and not dnd and now >= latchUntil then
 		barWidget.setTooltip(nil)
@@ -99,7 +73,7 @@ function update()
 
 	local children = {ui.glyph({name = dnd and "bell-off" or "bell", color = "on_surface"})}
 	if shown ~= nil then
-		local n = shown.notification or {}
+		local n = shown
 		local summary = n.summary or ""
 		local body = n.body or ""
 		local line = summary
@@ -135,10 +109,7 @@ function onIpc(event)
 	end
 	latchUntil = noctalia.nowMs() + LATCH_MS
 
-	local n = nil
-	if shown ~= nil then
-		n = shown.notification
-	end
+	local n = shown
 	if n == nil then
 		noctalia.runAsync("noctalia msg panel-toggle control-center notifications")
 		return
@@ -198,3 +169,7 @@ function onIpc(event)
 		end
 	end)
 end
+
+noctalia.state.watch("live", update)
+noctalia.state.watch("unread", update)
+noctalia.state.watch("dnd", update)
