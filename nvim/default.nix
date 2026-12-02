@@ -137,6 +137,8 @@ in
       };
 
     extraPackages = with pkgs; [
+      open-url
+
       # telescope helpers
       fd
       ripgrep

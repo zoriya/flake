@@ -9,6 +9,10 @@ vim.keymap.set("n", "<leader>gP", "<cmd>Git! push --force-with-lease --force-if-
 vim.keymap.set("n", "<leader>gb", "<cmd>Git blame<cr>", { desc = "Git fugitive status" })
 vim.keymap.set("n", "<leader>gg", vim.cmd.Git, { desc = "Git fugitive status" })
 
+vim.api.nvim_create_user_command("Browse", function(opts)
+	vim.system({ "open-url", opts.args }, { detach = true })
+end, { nargs = 1, desc = "Open url with open-url" })
+
 vim.api.nvim_create_autocmd("FileType", {
 	desc = "Fix fold method",
 	group = vim.api.nvim_create_augroup("git-fold-method", { clear = true }),
@@ -110,6 +114,44 @@ return {
 		opts = {},
 		after = function(plug)
 			require("jj").setup(plug.opts)
+
+			require("jj.utils").open_url = function(url)
+				vim.system({ "open-url", url }, { detach = true })
+			end
+
+			-- jj.nvim runs jj from nvim's cwd, which might not be the file's repo (nvim in ~/work, file in ~/work/repo).
+			-- Point every jj call at the file's repo, including the ones made after the remote picker returns.
+			local function with_repo(root, fn)
+				local runner = require("jj.core.runner")
+				local execute, ui_select = runner.execute, vim.ui.select
+				runner.execute = function(argv, ...)
+					if argv[1] == "jj" then
+						argv = { "jj", "-R", root, unpack(argv, 2) }
+					end
+					return execute(argv, ...)
+				end
+				vim.ui.select = function(items, opts, on_choice)
+					return ui_select(items, opts, function(...)
+						local args = table.pack(...)
+						with_repo(root, function() on_choice(unpack(args, 1, args.n)) end)
+					end)
+				end
+				local ok, err = pcall(fn)
+				runner.execute, vim.ui.select = execute, ui_select
+				if not ok then error(err, 0) end
+			end
+			vim.api.nvim_create_user_command("Jbrowse", function(cmdopts)
+				local path = vim.api.nvim_buf_get_name(0)
+				local root = vim.uv.fs_stat(path) and vim.fs.root(path, ".jj")
+				if not root then
+					return require("jj.browse").browse(cmdopts)
+				end
+				with_repo(root, function() require("jj.browse").browse(cmdopts) end)
+			end, {
+				nargs = "?",
+				range = true,
+				desc = "Open current file on remote (optionally pass revset; supports visual line range)",
+			})
 
 			local cmd = require("jj.cmd")
 			vim.keymap.set("n", "<leader>jd", cmd.describe, { desc = "JJ describe" })
