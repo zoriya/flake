@@ -41,8 +41,23 @@ in {
   # (see modules/gui/home.nix), so links land in the browser we are sitting in
   # front of instead of on the box we are sshed into. Nothing listens on it when
   # we are not sshed anywhere, and we then open locally.
+  # In tmux, the session can also be attached from a local terminal while an ssh
+  # forward is still up: only forward when the client we last used is under sshd.
   open-url = super.writeShellScriptBin "open-url" ''
-    if (printf '%s\n' "$1" >/dev/tcp/127.0.0.1/17321) 2>/dev/null; then
+    via_ssh=1
+    if [ -n "$TMUX" ] && pid=$(tmux display-message -p '#{client_pid}' 2>/dev/null) && [ -n "$pid" ]; then
+      via_ssh=
+      while [ "$pid" -gt 1 ] 2>/dev/null; do
+        read -r ppid comm < <(${
+      if super.stdenv.hostPlatform.isDarwin
+      then "/bin/ps"
+      else super.lib.getExe' super.procps "ps"
+    } -o ppid=,comm= -p "$pid")
+        case "$comm" in *sshd*) via_ssh=1; break ;; esac
+        pid=$ppid
+      done
+    fi
+    if [ -n "$via_ssh" ] && (printf '%s\n' "$1" >/dev/tcp/127.0.0.1/17321) 2>/dev/null; then
       exit 0
     fi
     exec ${
