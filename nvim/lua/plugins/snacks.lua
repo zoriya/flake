@@ -316,6 +316,7 @@ return {
 			vim.keymap.set("n", "<leader>jr", function()
 				Snacks.picker.jj_show({ from = "trunk()", to = "@" })
 			end, { desc = "review branch" })
+			vim.keymap.set("n", "<leader>jo", Snacks.picker.jj_origin, { desc = "jj diff bookmark@origin..bookmark" })
 
 			vim.keymap.set("n", "<leader>ju", function()
 				local from = vim.api.nvim_buf_get_name(0)

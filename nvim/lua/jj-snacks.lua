@@ -365,15 +365,18 @@ Snacks.picker.jj_show = function(spec)
 	if not range and ref == nil then
 		ref = "@"
 	end
+	-- `from` / `to` may be `function(cwd, ctx)`, resolved by the finder when a
+	-- revision can't be expressed as a revset.
+	local rev = { from = spec.from, to = spec.to }
 	-- Selector args shared by the finder, preview and `jj show` lookups.
 	local function selector()
 		if range then
 			local sel = {}
-			if spec.from then
-				vim.list_extend(sel, { "--from", spec.from })
+			if rev.from then
+				vim.list_extend(sel, { "--from", rev.from })
 			end
-			if spec.to then
-				vim.list_extend(sel, { "--to", spec.to })
+			if rev.to then
+				vim.list_extend(sel, { "--to", rev.to })
 			end
 			return sel
 		end
@@ -382,12 +385,10 @@ Snacks.picker.jj_show = function(spec)
 
 	local show_ref = ref or spec.to or "@"
 
-	local title = "jj status"
-	if range then
-		title = "jj diff " .. (spec.from or "@") .. ".." .. (spec.to or "@")
-	elseif ref ~= "@" then
-		title = "jj diff " .. ref
-	end
+	local title = spec.title
+		or (range and "jj diff " .. (spec.from or "@") .. ".." .. (spec.to or "@"))
+		or (ref ~= "@" and "jj diff " .. ref)
+		or "jj status"
 	-- Capture the open file before the picker takes over the current buffer, so
 	-- we search for the `.jj` root closest to it rather than from nvim's pwd.
 	local from = vim.api.nvim_buf_get_name(0)
@@ -399,29 +400,39 @@ Snacks.picker.jj_show = function(spec)
 		supports_live = false,
 		finder = function(opts, ctx)
 			local cwd = jj_cwd(from, opts, ctx)
-			local args = { "diff", "--summary" }
-			vim.list_extend(args, selector())
-			return require("snacks.picker.source.proc").proc(
-				ctx:opts({
-					sep = "\n",
-					cwd = cwd,
-					cmd = "jj",
-					args = args,
-					---@param item snacks.picker.finder.Item
-					transform = function(item)
-						local status, file = item.text:match("^(.) (.+)$")
-						item.cwd = cwd
-						item.status = status
-						item.file = file
-						local base, prev, next, suffix = file:match("^(.*){(.*) => (.*)}(.*)$")
-						if base ~= nil then
-							item.rename = base .. prev .. suffix
-							item.file = base .. next .. suffix
+			return function(cb)
+				for _, k in ipairs({ "from", "to" }) do
+					if type(spec[k]) == "function" then
+						rev[k] = spec[k](cwd, ctx)
+						if not rev[k] then
+							return
 						end
-					end,
-				}),
-				ctx
-			)
+					end
+				end
+				local args = { "diff", "--summary" }
+				vim.list_extend(args, selector())
+				require("snacks.picker.source.proc").proc(
+					ctx:opts({
+						sep = "\n",
+						cwd = cwd,
+						cmd = "jj",
+						args = args,
+						---@param item snacks.picker.finder.Item
+						transform = function(item)
+							local status, file = item.text:match("^(.) (.+)$")
+							item.cwd = cwd
+							item.status = status
+							item.file = file
+							local base, prev, next, suffix = file:match("^(.*){(.*) => (.*)}(.*)$")
+							if base ~= nil then
+								item.rename = base .. prev .. suffix
+								item.file = base .. next .. suffix
+							end
+						end,
+					}),
+					ctx
+				)(cb)
+			end
 		end,
 		format = function(item, picker)
 			local ret = {} ---@type snacks.picker.Highlight[]
@@ -508,13 +519,39 @@ Snacks.picker.jj_show = function(spec)
 			end,
 			jj_gsplit = function(picker, item)
 				picker:close()
-				vim.cmd({ cmd = "Jsplit", args = { (item.status ~= "D" and show_ref or range and (spec.from or "@") or show_ref .. "-") .. ":" .. item.file } })
+				vim.cmd({ cmd = "Jsplit", args = { (item.status ~= "D" and show_ref or range and (rev.from or "@") or show_ref .. "-") .. ":" .. item.file } })
 			end,
 			jj_gvsplit = function(picker, item)
 				picker:close()
-				vim.cmd({ cmd = "Jvsplit", args = { (item.status ~= "D" and show_ref or range and (spec.from or "@") or show_ref .. "-") .. ":" .. item.file } })
+				vim.cmd({ cmd = "Jvsplit", args = { (item.status ~= "D" and show_ref or range and (rev.from or "@") or show_ref .. "-") .. ":" .. item.file } })
 			end,
 		},
+	})
+end
+
+Snacks.picker.jj_origin = function()
+	Snacks.picker.jj_show({
+		title = "jj diff closest_bookmark(@)@origin..closest_bookmark(@)",
+		-- Revsets can't map a local bookmark to its remote one, so look its name up.
+		from = function(cwd, ctx)
+			local bookmark
+			require("snacks.picker.source.proc").proc({
+				cwd = cwd,
+				cmd = "jj",
+				args = {
+					"log", "--no-graph", "--color=never", "-r", "closest_bookmark(@)", "-T",
+					[[local_bookmarks.map(|b| b.name() ++ "\n").join("")]],
+				},
+			}, ctx)(function(item)
+				bookmark = bookmark or item.text
+			end)
+			if not bookmark then
+				Snacks.notify.error("no bookmark on or below @")
+				return
+			end
+			return bookmark .. "@origin"
+		end,
+		to = "closest_bookmark(@)",
 	})
 end
 
