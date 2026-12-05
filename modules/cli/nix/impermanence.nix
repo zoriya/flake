@@ -130,6 +130,11 @@ in {
         ".cache/opencode"
         ".local/share/opencode"
         ".local/state/opencode"
+        # opencode remote tunnel identity (else a new hostname each boot breaks pairing)
+        {
+          directory = ".local/share/opentunnel";
+          mode = "0700";
+        }
         # relay token, paired browsers, settings, sessions
         ".config/browse"
         ".local/share/browse"
