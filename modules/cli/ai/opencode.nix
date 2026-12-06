@@ -129,6 +129,8 @@
       diffs.view = "unified";
       tabs.mode = "off";
       session.sidebar = "hide";
+      prompt.image_preview = true;
+      session.image_preview = true;
       keybinds = {
         "variant.cycle" = "ctrl+n";
         "prompt.clear" = "ctrl+u";
