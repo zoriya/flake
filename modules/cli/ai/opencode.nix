@@ -128,6 +128,7 @@
       theme.name = "catppuccin";
       diffs.view = "unified";
       tabs.mode = "off";
+      session.sidebar = "hide";
       keybinds = {
         "variant.cycle" = "ctrl+n";
         "prompt.clear" = "ctrl+u";

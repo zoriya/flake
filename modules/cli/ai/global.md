@@ -2,7 +2,7 @@
 
 - Never use git, we use jj instead.
 - Never edit jj (or even worse git) state, don't jj commit/edit/new/split/squash in a workspace you don't own, unless specifically asked to
-- The one exception: `jj describe` the change you are working on as you go (only if its description is empty or yours), in the style of `jj log`.
+- The one exception: always `jj describe` the change you are working on as soon as you edit files, and update it as the change grows (only if its description is empty or yours), in the style of `jj log`. Don't wait to be asked.
 - Never ever push or talk about it
 - when fetching github content/pr/issues/wha, use the `gh` cli.
 - NEVER ever create issues/pr/write on github.
