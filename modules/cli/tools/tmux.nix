@@ -43,6 +43,8 @@
         set -s get-clipboard request
         set -g extended-keys on
         set -as terminal-features "*:hyperlinks"
+        # kitty graphics via passthrough (opencode/icat), tmux doesn't support them natively yet
+        set -g allow-passthrough on
 
         # from tmux-sensible
         set -g display-time 4000

@@ -72,11 +72,13 @@
             --replace-fail 'source: `env:''${port}`,' 'source: `env:''${port}`, authToken: process.env.OPENCODE_EDITOR_AUTH_TOKEN,'
         '';
       # opentui doesn't emits OSC 8 for tmux/nvim
+      # and can't detect kitty graphics through tmux (falls back to blocks), force it (passthrough)
       postFixup =
         (old.postFixup or "")
         + ''
           wrapProgram $out/bin/opencode --set-default FORCE_HYPERLINK 1 \
-            --set-default CLAUDE_CODE_ENTRYPOINT opencode
+            --set-default CLAUDE_CODE_ENTRYPOINT opencode \
+            --set-default OPENTUI_IMAGE_PROTOCOL kitty
         '';
     });
     context = builtins.readFile ./global.md;
