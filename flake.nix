@@ -127,6 +127,7 @@
             sqlcmd
             go
             datadog-pup
+            go-task
           ];
           home.sessionVariables = rec {
             DOTNET_ROOT = "${dotnet}/share/dotnet";
