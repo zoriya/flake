@@ -96,13 +96,13 @@
           chmod -R u+w $out
           substituteInPlace $out/server.ts --replace-fail @jj@ ${lib.getExe config.programs.jujutsu.package}
         ''}"
-        [
-          "opencode-goal-plugin@0.11.0"
-          {
-            # Default is <cwd>/.opencode/goals, which litters every repo.
-            stateFilePath = "${config.xdg.stateHome}/opencode/goals/state.json";
-          }
-        ]
+        "${pkgs.runCommand "opencode-github" {} ''
+          cp -r ${./opencode-github} $out
+          chmod -R u+w $out
+          substituteInPlace $out/server.ts \
+            --replace-fail @jj@ ${lib.getExe config.programs.jujutsu.package} \
+            --replace-fail @gh@ ${lib.getExe pkgs.gh}
+        ''}"
       ];
       mcp.servers.browse = {
         type = "local";

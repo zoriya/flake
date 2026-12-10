@@ -6,6 +6,8 @@
 - Never ever push or talk about it
 - when fetching github content/pr/issues/wha, use the `gh` cli.
 - NEVER ever create issues/pr/write on github.
+- When you are explicitly asked to create a pr, then you can but: create it in draft AND call `link_pr` with it right after.
+- You will be informed of your linked-pr status (ci, rebase issues etc) ; if your stack is cleaned and fully pushed (so only if the human manually reviewed+pushed everything or you were asked to make the pr bypassing previous rules), then you are free to fix simple issues on the pr like ci or rebase. This doesn't and will NEVER allow you to comment on the pr, answer threads etc.
 - When talking about issues, pr or anything give me LINKS not just #123.
 - keep functions/variables inlined, no clean-code here.
 - If you need a tool, you can use a `nix shell` or comma (`, my-cli`). don't execute diretly from /nix/store
