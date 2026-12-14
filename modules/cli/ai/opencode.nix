@@ -70,6 +70,15 @@
         + ''
           substituteInPlace packages/tui/src/context/editor.ts \
             --replace-fail 'source: `env:''${port}`,' 'source: `env:''${port}`, authToken: process.env.OPENCODE_EDITOR_AUTH_TOKEN,'
+          # A tmux session attached over ssh hands SSH_CONNECTION to new panes, opentui then treats the
+          # terminal as remote and skips env detection (FORCE_HYPERLINK, TMUX), so no OSC 8 links.
+          # Under tmux the terminal we write to is always local.
+          substituteInPlace packages/tui/src/app.tsx \
+            --replace-fail 'useMouse: config.mouse,' 'useMouse: config.mouse, remote: process.env.TMUX ? false : undefined,'
+          # Clicked links open in opencode's own process, so over ssh they'd land on this box's browser.
+          # open-url forwards them to the machine we sshed from.
+          substituteInPlace packages/util/src/open.ts \
+            --replace-fail 'return open(url.href)' 'return import("node:child_process").then(({ execFile }) => void execFile("${lib.getExe pkgs.open-url}", [url.href], () => {}))'
         '';
       # opentui doesn't emits OSC 8 for tmux/nvim
       # and can't detect kitty graphics through tmux (falls back to blocks), force it (passthrough)
