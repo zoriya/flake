@@ -108,6 +108,10 @@
         type = "local";
         command = [(lib.getExe pkgs.browse) "mcp"];
       };
+      mcp.servers.vitrine = {
+        type = "remote";
+        url = "https://vitrine.sdg.moe/mcp";
+      };
       providers.anthropic.settings = {
         apiKey = "x";
         baseURL = "http://${config.services.meridian.settings.host}:${toString config.services.meridian.settings.port}/v1";
