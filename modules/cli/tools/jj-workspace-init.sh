@@ -8,10 +8,11 @@ set -euo pipefail
 shopt -s dotglob nullglob
 
 root=$(realpath "$JJ_WORKSPACE_ROOT")
-[[ -e $root/.wsp-root || ! -e $root/../.wsp-root ]] || root=$(dirname "$root")
+[[ -d $root/.jj/repo ]] || root=$(dirname "$root")
 cd "$root"
 
-if [[ -e .wsp-root ]]; then
+if [[ -e .wsp-root || -d default/.jj ]]; then
+	touch .wsp-root
 	ln -sfn "$agents_md" AGENTS.md
 	printf '/*\n!/*/\n' > .gitignore
 	echo "$root is already a workspace root" >&2
