@@ -7,7 +7,7 @@
 set -euo pipefail
 shopt -s dotglob nullglob
 
-root="$JJ_WORKSPACE_ROOT"
+root=$(realpath "$JJ_WORKSPACE_ROOT")
 [[ -e $root/.wsp-root || ! -e $root/../.wsp-root ]] || root=$(dirname "$root")
 cd "$root"
 
