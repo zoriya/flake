@@ -9,9 +9,15 @@ local function sock_of(root)
 	return socks .. "/" .. vim.fn.sha256(root):sub(1, 16) .. ".sock"
 end
 
+-- where the UI goes when our workspace gets dropped under it, jj cannot tell
+-- once it is gone
+local default
 if vim.fs.root(vim.uv.cwd(), ".jj") then
 	-- fails when the workspace already has its server
 	pcall(vim.fn.serverstart, sock_of(vim.fs.root(vim.uv.cwd(), ".jj")))
+	vim.system({ "jj", "--ignore-working-copy", "workspace", "root", "--name", "default" }, { text = true }, function(out)
+		default = out.code == 0 and vim.trim(out.stdout) or nil
+	end)
 end
 
 -- the TUI hopping between our servers: our parent when it embeds us, handed
@@ -19,10 +25,15 @@ end
 local tui = tonumber(vim.env.NVIM_WS_TUI or "") or vim.uv.os_getppid()
 
 -- once the TUI left us, stay around for it to come back until it quits or our
--- workspace (so our cwd) gets dropped
+-- workspace (so our cwd) gets dropped. A dropped workspace sends the UI to
+-- default first, we go on the next tick once it left.
 vim.uv.new_timer():start(2000, 2000, vim.schedule_wrap(function()
 	if not vim.uv.kill(tui, 0) or (#vim.api.nvim_list_uis() == 0 and not vim.uv.cwd()) then
 		vim.cmd("qall!")
+	elseif not vim.uv.cwd() and default then
+		local dir = default
+		default = nil
+		M.switch(dir)
 	end
 end))
 
