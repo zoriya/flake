@@ -37,6 +37,7 @@
         "wlan0"
         "eno1"
         "end0"
+        "usbeth0"
       ];
       publish = {
         disable-publishing = false;
@@ -44,6 +45,14 @@
         publish-workstation = true;
       };
     };
+  };
+  # avahi's allow-interfaces doesn't support globs, give usb ethernet adapters (docks/dongles) a stable name
+  systemd.network.links."10-usbeth" = {
+    matchConfig = {
+      Type = "ether";
+      Property = "ID_BUS=usb";
+    };
+    linkConfig.Name = "usbeth0";
   };
   services.automatic-timezoned.enable = true;
   environment.etc = lib.optionalAttrs config.services.geoclue2.enable {
