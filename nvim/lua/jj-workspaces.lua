@@ -61,13 +61,14 @@ end
 -- move the UI to the server of the workspace holding `dir`
 function M.switch(dir)
 	local root = vim.fs.root(dir, ".jj")
-	-- our cwd is gone when our workspace got dropped
-	if root and root == vim.fs.root(vim.uv.cwd() or "", ".jj") then
+	-- our cwd is gone when our workspace got dropped, anywhere is better then
+	local cwd = vim.uv.cwd()
+	if root and cwd and root == vim.fs.root(cwd, ".jj") then
 		return
 	end
 	local out = vim.system(
 		{ "jj", "--ignore-working-copy", "workspace", "list", "-T", 'root ++ "\n"' },
-		{ cwd = vim.uv.cwd(), text = true }
+		{ cwd = cwd or dir, text = true }
 	):wait()
 	if not root or not vim.list_contains(vim.split(out.stdout or "", "\n"), root) then
 		vim.notify(dir .. " is not a workspace of this repo", vim.log.levels.ERROR)
