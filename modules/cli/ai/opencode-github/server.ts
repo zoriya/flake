@@ -3,8 +3,9 @@
 // - a watcher, shared by every location of the server, polls my PRs every minute:
 //   - links my new PRs to the session whose agent workspace contains their head,
 //   - wakes the session up when its PR fails CI or conflicts, once per head commit; the agent judges what to do,
-//   - once merged: fetches, deletes the agent's workspace if nothing in it is left out of the PR, and moves default@
-//     to trunk() if it's an empty commit on top of what's merged.
+//   - once merged: fetches, deletes the agent's workspace if nothing in it is left out of the PR (moving the session
+//     to `default/`), moves default@ to trunk() if it's an empty commit on top of what's merged, then wakes the
+//     session up for whatever is left to do.
 import { execFile } from "node:child_process"
 import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
@@ -71,7 +72,7 @@ async function setPrs(ctx: any, sessionID: string, update: (prs: Prs) => Prs) {
 		await ctx.session.instructions.entry.put({
 			sessionID,
 			key: "github",
-			value: `Pull requests linked to this session, you will be woken up when their CI fails or they get merge conflicts: ${urls.join(" ")}`,
+			value: `Pull requests linked to this session, you will be woken up when their CI fails, they get merge conflicts or they get merged: ${urls.join(" ")}`,
 		})
 	else await ctx.session.instructions.entry.remove({ sessionID, key: "github" }).catch(() => {})
 }
@@ -140,9 +141,8 @@ async function onOpen(ctx: any, session: any, pr: any) {
 	})
 }
 
-// fetch, delete the agent's workspace if nothing in it is left out of the PR, and move default@ to trunk() if it's
-// an empty commit on top of what's merged. The session isn't moved off its deleted workspace: moving wakes it up,
-// the TUI moves it once it's opened.
+// fetch, delete the agent's workspace if nothing in it is left out of the PR (moving the session to default/), move
+// default@ to trunk() if it's an empty commit on top of what's merged, then wake the agent up for what's left to do.
 async function onMerged(ctx: any, session: any, pr: any) {
 	if (busy(session)) return
 	const dir = session.location.directory
@@ -164,7 +164,8 @@ async function onMerged(ctx: any, session: any, pr: any) {
 			else {
 				await jj(main.root, "workspace", "forget", workspace.name)
 				await rm(dir, { recursive: true, force: true })
-				notes.push(`Deleted the workspace ${dir}, everything in it was in the PR.`)
+				await ctx.session.move({ sessionID: session.id, directory: main.root })
+				notes.push(`Deleted the workspace ${dir}, everything in it was in the PR. Moved this session to ${main.root}.`)
 			}
 		}
 
@@ -176,7 +177,15 @@ async function onMerged(ctx: any, session: any, pr: any) {
 		}
 	}
 	await unlink(ctx, session.id, pr.url)
-	await note(ctx, session.id, notes.join("\n"))
+	await ctx.session.synthetic({
+		sessionID: session.id,
+		description: `${pr.url}: merged`,
+		text: [
+			...notes,
+			"",
+			"Judge whether anything is left to do now that it's merged (cleanup, next steps of the task, work stacked on it), following your instructions. If nothing is, just say so.",
+		].join("\n"),
+	})
 }
 
 async function poll(ctx: any, checked: Map<string, string>) {
@@ -229,7 +238,7 @@ export default {
 			editor.add({
 				name: "link_pr",
 				description:
-					"Link a GitHub pull request to your session. Call it right after you create a pull request: you will then be woken up when its CI fails or it gets merge conflicts, and your workspace is deleted once it's merged.",
+					"Link a GitHub pull request to your session. Call it right after you create a pull request: you will then be woken up when its CI fails or it gets merge conflicts, and once it's merged (after your workspace is deleted if everything in it was in the PR).",
 				input: {
 					type: "object",
 					properties: { url: { type: "string", description: "URL of the pull request, as printed by `gh pr create`" } },
