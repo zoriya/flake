@@ -99,7 +99,7 @@
       kdelf = "k delete -f";
 
       # adb hardcodes `$HOME/.android` (keys & wireless pairings)
-      adb = "HOME=${config.xdg.dataHome}/android adb";
+      adb = "HOME=${config.xdg.dataHome}/android \${commands[adb]:-$(, -x adb)}";
       kcleanup = "kdel pod --field-selector status.phase==Failed -A; kdel pod --field-selector status.phase==Succeeded -A";
 
       # Misc
