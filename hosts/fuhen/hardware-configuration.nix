@@ -21,7 +21,10 @@
       "i915.enable_guc=2"
     ];
     extraModprobeConfig = ''
-      options snd_hda_intel power_save=1
+      # The ALC256 (codec 0) sometimes misses the presence bit at probe,
+      # leaving only HDMI (codec 2) and no speakers/mic. 0x100 forces
+      # probing slots 0 and 2 regardless of what the controller reports.
+      options snd_hda_intel power_save=1 probe_mask=0x105
       # AX201 firmware (NMI_INTERRUPT_UMAC_FATAL) crashes at boot under the
       # 6.18.38 kernel when the PCIe link is aggressively power-managed
       # (pcie_aspm.policy=powersave above). Keep the Wi-Fi radio awake so the
