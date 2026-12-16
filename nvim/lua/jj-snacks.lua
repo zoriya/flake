@@ -643,8 +643,7 @@ Snacks.picker.jj_workspaces = function()
 				Snacks.notify.error("workspace " .. item.name .. " is not at " .. item.dir)
 				return
 			end
-			vim.cmd("cd " .. vim.fn.fnameescape(item.dir))
-			Snacks.notify("cd " .. item.dir)
+			require("jj-workspaces").switch(item.dir)
 		end,
 		win = {
 			input = {
@@ -674,8 +673,7 @@ Snacks.picker.jj_workspaces = function()
 						Snacks.notify.error("no default workspace to fall back to")
 						return
 					end
-					vim.cmd("cd " .. vim.fn.fnameescape(from))
-					Snacks.notify("cd " .. from)
+					require("jj-workspaces").switch(from)
 				end
 				Snacks.picker.util.cmd({ "jj", "-R", item.dir, "status" }, function()
 					Snacks.picker.util.cmd({ "jj", "workspace", "forget", item.name }, function()

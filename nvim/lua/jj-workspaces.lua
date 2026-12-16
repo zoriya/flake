@@ -1,0 +1,80 @@
+-- One nvim server per jj workspace. Changing workspace moves the UI to that
+-- workspace's server (spawning it on first visit) with `:connect`, so the one
+-- we left keeps its buffers, LSPs and state for when we come back.
+local M = {}
+
+local socks = vim.fn.stdpath("run") .. "/nvim-ws"
+vim.fn.mkdir(socks, "p")
+local function sock_of(root)
+	return socks .. "/" .. vim.fn.sha256(root):sub(1, 16) .. ".sock"
+end
+
+if vim.fs.root(vim.uv.cwd(), ".jj") then
+	-- fails when the workspace already has its server
+	pcall(vim.fn.serverstart, sock_of(vim.fs.root(vim.uv.cwd(), ".jj")))
+end
+
+-- the TUI hopping between our servers: our parent when it embeds us, handed
+-- down to the servers we spawn
+local tui = tonumber(vim.env.NVIM_WS_TUI or "") or vim.uv.os_getppid()
+
+-- once the TUI left us, stay around for it to come back until it quits or our
+-- workspace (so our cwd) gets dropped
+vim.uv.new_timer():start(2000, 2000, vim.schedule_wrap(function()
+	if not vim.uv.kill(tui, 0) or (#vim.api.nvim_list_uis() == 0 and not vim.uv.cwd()) then
+		vim.cmd("qall!")
+	end
+end))
+
+local function attach(root, dir)
+	local sock = sock_of(root)
+	-- otherwise :connect stops the server we leave
+	vim.cmd("silent detach!")
+	local function connect()
+		return pcall(vim.cmd, "connect " .. vim.fn.fnameescape(sock))
+	end
+	if connect() then
+		return
+	end
+
+	-- progpath is the bare binary, our config comes from the `-u` nix wraps it with
+	local cmd = { vim.v.progpath }
+	for i, arg in ipairs(vim.v.argv) do
+		if arg == "-u" then
+			vim.list_extend(cmd, { "-u", vim.v.argv[i + 1] })
+		end
+	end
+	vim.list_extend(cmd, { "--headless", "--listen", sock })
+	-- no pipes: it outlives us, and would die writing to them once we are gone
+	vim.system(cmd, {
+		cwd = dir,
+		detach = true,
+		stdout = false,
+		stderr = false,
+		env = { NVIM_WS_TUI = tostring(tui) }
+	})
+	if not vim.wait(5000, connect, 20) then
+		vim.notify("cannot start nvim for " .. root, vim.log.levels.ERROR)
+	end
+end
+
+-- move the UI to the server of the workspace holding `dir`
+function M.switch(dir)
+	local root = vim.fs.root(dir, ".jj")
+	-- our cwd is gone when our workspace got dropped
+	if root and root == vim.fs.root(vim.uv.cwd() or "", ".jj") then
+		return
+	end
+	local out = vim.system(
+		{ "jj", "--ignore-working-copy", "workspace", "list", "-T", 'root ++ "\n"' },
+		{ cwd = vim.uv.cwd(), text = true }
+	):wait()
+	if not root or not vim.list_contains(vim.split(out.stdout or "", "\n"), root) then
+		vim.notify(dir .. " is not a workspace of this repo", vim.log.levels.ERROR)
+	elseif #vim.api.nvim_list_uis() > 0 then
+		-- a server nobody looks at (a shell in its terminal) has no UI to move
+		attach(root, dir)
+	end
+end
+
+return M

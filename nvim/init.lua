@@ -6,6 +6,7 @@ vim.g.lz_n = {
 }
 
 require("./settings")
+require("jj-workspaces")
 require("lsp")
 require("scratch")
 require("lz.n").load("plugins")
