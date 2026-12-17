@@ -365,18 +365,15 @@ Snacks.picker.jj_show = function(spec)
 	if not range and ref == nil then
 		ref = "@"
 	end
-	-- `from` / `to` may be `function(cwd, ctx)`, resolved by the finder when a
-	-- revision can't be expressed as a revset.
-	local rev = { from = spec.from, to = spec.to }
 	-- Selector args shared by the finder, preview and `jj show` lookups.
 	local function selector()
 		if range then
 			local sel = {}
-			if rev.from then
-				vim.list_extend(sel, { "--from", rev.from })
+			if spec.from then
+				vim.list_extend(sel, { "--from", spec.from })
 			end
-			if rev.to then
-				vim.list_extend(sel, { "--to", rev.to })
+			if spec.to then
+				vim.list_extend(sel, { "--to", spec.to })
 			end
 			return sel
 		end
@@ -385,10 +382,12 @@ Snacks.picker.jj_show = function(spec)
 
 	local show_ref = ref or spec.to or "@"
 
-	local title = spec.title
-		or (range and "jj diff " .. (spec.from or "@") .. ".." .. (spec.to or "@"))
-		or (ref ~= "@" and "jj diff " .. ref)
-		or "jj status"
+	local title = "jj status"
+	if range then
+		title = "jj diff " .. (spec.from or "@") .. ".." .. (spec.to or "@")
+	elseif ref ~= "@" then
+		title = "jj diff " .. ref
+	end
 	-- Capture the open file before the picker takes over the current buffer, so
 	-- we search for the `.jj` root closest to it rather than from nvim's pwd.
 	local from = vim.api.nvim_buf_get_name(0)
@@ -400,39 +399,29 @@ Snacks.picker.jj_show = function(spec)
 		supports_live = false,
 		finder = function(opts, ctx)
 			local cwd = jj_cwd(from, opts, ctx)
-			return function(cb)
-				for _, k in ipairs({ "from", "to" }) do
-					if type(spec[k]) == "function" then
-						rev[k] = spec[k](cwd, ctx)
-						if not rev[k] then
-							return
+			local args = { "diff", "--summary" }
+			vim.list_extend(args, selector())
+			return require("snacks.picker.source.proc").proc(
+				ctx:opts({
+					sep = "\n",
+					cwd = cwd,
+					cmd = "jj",
+					args = args,
+					---@param item snacks.picker.finder.Item
+					transform = function(item)
+						local status, file = item.text:match("^(.) (.+)$")
+						item.cwd = cwd
+						item.status = status
+						item.file = file
+						local base, prev, next, suffix = file:match("^(.*){(.*) => (.*)}(.*)$")
+						if base ~= nil then
+							item.rename = base .. prev .. suffix
+							item.file = base .. next .. suffix
 						end
-					end
-				end
-				local args = { "diff", "--summary" }
-				vim.list_extend(args, selector())
-				require("snacks.picker.source.proc").proc(
-					ctx:opts({
-						sep = "\n",
-						cwd = cwd,
-						cmd = "jj",
-						args = args,
-						---@param item snacks.picker.finder.Item
-						transform = function(item)
-							local status, file = item.text:match("^(.) (.+)$")
-							item.cwd = cwd
-							item.status = status
-							item.file = file
-							local base, prev, next, suffix = file:match("^(.*){(.*) => (.*)}(.*)$")
-							if base ~= nil then
-								item.rename = base .. prev .. suffix
-								item.file = base .. next .. suffix
-							end
-						end,
-					}),
-					ctx
-				)(cb)
-			end
+					end,
+				}),
+				ctx
+			)
 		end,
 		format = function(item, picker)
 			local ret = {} ---@type snacks.picker.Highlight[]
@@ -519,39 +508,75 @@ Snacks.picker.jj_show = function(spec)
 			end,
 			jj_gsplit = function(picker, item)
 				picker:close()
-				vim.cmd({ cmd = "Jsplit", args = { (item.status ~= "D" and show_ref or range and (rev.from or "@") or show_ref .. "-") .. ":" .. item.file } })
+				vim.cmd({ cmd = "Jsplit", args = { (item.status ~= "D" and show_ref or range and (spec.from or "@") or show_ref .. "-") .. ":" .. item.file } })
 			end,
 			jj_gvsplit = function(picker, item)
 				picker:close()
-				vim.cmd({ cmd = "Jvsplit", args = { (item.status ~= "D" and show_ref or range and (rev.from or "@") or show_ref .. "-") .. ":" .. item.file } })
+				vim.cmd({ cmd = "Jvsplit", args = { (item.status ~= "D" and show_ref or range and (spec.from or "@") or show_ref .. "-") .. ":" .. item.file } })
 			end,
 		},
 	})
 end
 
+-- What changed in the closest bookmark since it was last pushed: interdiff the
+-- stacks above trunk() so rebasing onto a newer trunk doesn't show up. A never
+-- pushed (or merged) side falls back to `root()`, whose empty patch makes the
+-- interdiff show the whole stack.
 Snacks.picker.jj_origin = function()
-	Snacks.picker.jj_show({
-		title = "jj diff closest_bookmark(@)@origin..closest_bookmark(@)",
-		-- Revsets can't map a local bookmark to its remote one, so look its name up.
-		from = function(cwd, ctx)
-			local bookmark
-			require("snacks.picker.source.proc").proc({
-				cwd = cwd,
-				cmd = "jj",
-				args = {
-					"log", "--no-graph", "--color=never", "-r", "closest_bookmark(@)", "-T",
-					[[local_bookmarks.map(|b| b.name() ++ "\n").join("")]],
-				},
-			}, ctx)(function(item)
-				bookmark = bookmark or item.text
-			end)
-			if not bookmark then
-				Snacks.notify.error("no bookmark on or below @")
-				return
+	local from = vim.api.nvim_buf_get_name(0)
+	if from == "" then
+		from = nil
+	end
+	Snacks.picker.pick({
+		title = "jj changes since last push",
+		supports_live = false,
+		finder = function(opts, ctx)
+			local cwd = jj_cwd(from, opts, ctx)
+			if not cwd then
+				return {}
 			end
-			return bookmark .. "@origin"
+			return function(cb)
+				-- Revsets can't map a local bookmark to its remote one, so look its name up.
+				local bookmark
+				require("snacks.picker.source.proc").proc({
+					cwd = cwd,
+					cmd = "jj",
+					args = {
+						"log", "--no-graph", "--color=never", "-r", "closest_bookmark(@)", "-T",
+						[[local_bookmarks.map(|b| b.name() ++ "\n").join("")]],
+					},
+				}, ctx)(function(item)
+					bookmark = bookmark or item.text
+				end)
+				if not bookmark then
+					Snacks.notify.error("no bookmark on or below @")
+					return
+				end
+				ctx.picker.title = bookmark
+				vim.schedule(function() ctx.picker:update_titles() end)
+
+				require("snacks.picker.source.diff").diff({
+					cwd = cwd,
+					cmd = "jj",
+					args = {
+						"interdiff", "--git",
+						"--from", string.format('coalesce(trunk()..remote_bookmarks(exact:"%s", exact:"origin"), root())', bookmark),
+						"--to", string.format('coalesce(trunk()..bookmarks(exact:"%s"), root())', bookmark),
+					},
+					group = true,
+				}, ctx)(function(item)
+					-- interdiff always prepends the description's diff
+					if item.file ~= "JJ-COMMIT-DESCRIPTION" then
+						-- one item per file, the first hunk's line is just noise
+						item.text, item.pos = item.file, nil
+						cb(item)
+					end
+				end)
+			end
 		end,
-		to = "closest_bookmark(@)",
+		format = "git_status",
+		preview = "diff",
+		sort = { fields = { 'score:desc', 'idx' } },
 	})
 end
 
