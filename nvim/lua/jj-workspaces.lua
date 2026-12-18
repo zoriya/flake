@@ -24,6 +24,9 @@ end
 -- down to the servers we spawn
 local tui = tonumber(vim.env.NVIM_WS_TUI or "") or vim.uv.os_getppid()
 
+-- the workspace the TUI left last, shared by all its servers for M.back
+local last = socks .. "/" .. tui .. ".last"
+
 -- once the TUI left us, stay around for it to come back until it quits or our
 -- workspace (so our cwd) gets dropped. A dropped workspace sends the UI to
 -- default first, we go on the next tick once it left.
@@ -85,8 +88,23 @@ function M.switch(dir)
 		vim.notify(dir .. " is not a workspace of this repo", vim.log.levels.ERROR)
 	elseif #vim.api.nvim_list_uis() > 0 then
 		-- a server nobody looks at (a shell in its terminal) has no UI to move
+		local from = cwd and vim.fs.root(cwd, ".jj")
+		if from then
+			vim.fn.writefile({ from }, last)
+		end
 		attach(root, dir)
 	end
+end
+
+-- go back to the workspace we were on before this one
+function M.back()
+	local dir = vim.uv.fs_stat(last) and vim.fn.readfile(last)[1]
+	-- a dropped workspace would resolve to the repo above it
+	if not dir or vim.fn.isdirectory(dir) == 0 then
+		vim.notify("no previous workspace", vim.log.levels.WARN)
+		return
+	end
+	M.switch(dir)
 end
 
 return M
