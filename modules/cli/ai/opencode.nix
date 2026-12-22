@@ -93,7 +93,7 @@
     context = builtins.readFile ./global.md;
     settings = {
       update = "disable";
-      model = "anthropic/claude-opus-5-5";
+      model = "anthropic/claude-opus-5-6";
       agents.title.model = "anthropic/claude-haiku-4-5";
       websearch = false;
       plugins = [
@@ -125,7 +125,7 @@
         apiKey = "x";
         baseURL = "http://${config.services.meridian.settings.host}:${toString config.services.meridian.settings.port}/v1";
       };
-      providers.anthropic.models.claude-opus-5-5.settings = {
+      providers.anthropic.models.claude-opus-5-6.settings = {
         thinking = {
           type = "adaptive";
           display = "summarized";
