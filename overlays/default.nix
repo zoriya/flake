@@ -77,6 +77,11 @@ in {
   # renderer leaves its own context current, so orca draws into it and segfaults in mesa.
   orca-slicer = wrapProgram super.orca-slicer ["orca-slicer"] "--set WEBKIT_DISABLE_DMABUF_RENDERER 1";
 
+  # clang 23 makes -Wincompatible-pointer-types an error, MacNative.m trips it (pulled in by colima/krunkit).
+  gfxstream = super.gfxstream.overrideAttrs (old: {
+    env = (old.env or {}) // {NIX_CFLAGS_COMPILE = "${old.env.NIX_CFLAGS_COMPILE or ""} -Wno-error=incompatible-pointer-types";};
+  });
+
   vesktop = enableWayland super.vesktop ["vesktop"];
   pear-desktop = enableWayland super.pear-desktop ["pear-desktop"];
 

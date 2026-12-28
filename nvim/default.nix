@@ -181,7 +181,6 @@ in
 
       # repl
       usql
-      mono
     ];
 
     extraConfig =

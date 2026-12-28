@@ -684,28 +684,27 @@ Snacks.picker.jj_workspaces = function()
 					return
 				end
 				local prompt = string.format("Delete workspace %s (%s)?", item.name, item.dir)
-				if vim.fn.confirm(prompt, "&Yes\n&No", 2) ~= 1 then
-					return
-				end
-				local from = item.cwd
-				if item.current then
-					local out = vim.system(
-						{ "jj", "workspace", "root", "--name", "default" },
-						{ cwd = item.cwd, text = true }
-					):wait()
-					from = vim.trim(out.stdout or "")
-					if out.code ~= 0 or from == "" or from == item.dir then
-						Snacks.notify.error("no default workspace to fall back to")
-						return
+				Snacks.picker.util.confirm(prompt, function()
+					local from = item.cwd
+					if item.current then
+						local out = vim.system(
+							{ "jj", "workspace", "root", "--name", "default" },
+							{ cwd = item.cwd, text = true }
+						):wait()
+						from = vim.trim(out.stdout or "")
+						if out.code ~= 0 or from == "" or from == item.dir then
+							Snacks.notify.error("no default workspace to fall back to")
+							return
+						end
+						require("jj-workspaces").switch(from)
 					end
-					require("jj-workspaces").switch(from)
-				end
-				Snacks.picker.util.cmd({ "jj", "-R", item.dir, "status" }, function()
-					Snacks.picker.util.cmd({ "jj", "workspace", "forget", item.name }, function()
-						vim.fn.delete(item.dir, "rf")
-						picker:refresh()
+					Snacks.picker.util.cmd({ "jj", "-R", item.dir, "status" }, function()
+						Snacks.picker.util.cmd({ "jj", "workspace", "forget", item.name }, function()
+							vim.fn.delete(item.dir, "rf")
+							picker:refresh()
+						end, { cwd = from })
 					end, { cwd = from })
-				end, { cwd = from })
+				end)
 			end,
 		},
 	})
